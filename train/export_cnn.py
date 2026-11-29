@@ -14,6 +14,7 @@ import numpy as np
 import cnn
 import synth
 import synth_dense
+import tflite_shape
 
 
 def keras_plain(layers):
@@ -38,7 +39,11 @@ def export(trained, T, prefix):
     print('folded vs trained max |diff| =', float(np.abs(ref - p).max()))
 
     plain = keras_plain(layers)
-    open(prefix + '_cnn.tflite', 'wb').write(tf.lite.TFLiteConverter.from_keras_model(plain).convert())
+    # The converter stores [1, 1, 1, 1] as the default shape of the dynamic
+    # input, which tflite_flutter fails to allocate; default to one window.
+    tflite = tflite_shape.set_input_shape(
+        tf.lite.TFLiteConverter.from_keras_model(plain).convert(), [1, cnn.RF_H, cnn.RF_W, 1])
+    open(prefix + '_cnn.tflite', 'wb').write(tflite)
     interp = tf.lite.Interpreter(model_path=prefix + '_cnn.tflite')
     interp.resize_tensor_input(0, [1, *band.shape, 1]); interp.allocate_tensors()
     interp.set_tensor(interp.get_input_details()[0]['index'], band[None, ..., None].astype(np.float32)); interp.invoke()
