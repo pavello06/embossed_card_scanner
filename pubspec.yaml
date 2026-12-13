@@ -23,10 +23,10 @@ dependencies:
   flutter:
     sdk: flutter
   camera: ^0.12.2
+  flutter_litert: ^4.2.0
   image: ^4.12.0
   material_ui: ^1.11.1
   meta: ^1.16.0
-  tflite_flutter: ^0.12.1
 
 dev_dependencies:
   flutter_test:

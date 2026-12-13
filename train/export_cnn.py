@@ -40,7 +40,7 @@ def export(trained, T, prefix):
 
     plain = keras_plain(layers)
     # The converter stores [1, 1, 1, 1] as the default shape of the dynamic
-    # input, which tflite_flutter fails to allocate; default to one window.
+    # input, which flutter_litert fails to allocate; default to one window.
     tflite = tflite_shape.set_input_shape(
         tf.lite.TFLiteConverter.from_keras_model(plain).convert(), [1, cnn.RF_H, cnn.RF_W, 1])
     open(prefix + '_cnn.tflite', 'wb').write(tflite)

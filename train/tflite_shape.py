@@ -4,7 +4,7 @@
 
 The CNN is exported with a dynamic input (None, None, 1), so the converter
 stores [1, 1, 1, 1] as its default shape. Runtimes that allocate tensors as
-soon as the interpreter is created (tflite_flutter does) then fail: the
+soon as the interpreter is created (flutter_litert does) then fail: the
 convolutions cannot run on a 1x1 image. The shape signature stays dynamic,
 so the app can still resize the input to any band.
 """
