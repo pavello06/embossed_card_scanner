@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
 
+import 'edge_detector.dart';
 import 'embossed_reader.dart';
 import 'frame_crop.dart';
 import '../model/digit_map.dart';
@@ -18,7 +19,7 @@ class EmbossedWorker {
 
   /// Which classifier the worker runs (e.g. "TfliteDigitMapClassifier").
   final String backend;
-  final _pending = <int, Completer<SlotReading?>>{};
+  final _pending = <int, Completer<(SlotReading?, int)>>{};
   var _nextId = 0;
 
   /// [create] is called in the worker isolate.
@@ -33,8 +34,8 @@ class EmbossedWorker {
       } else if (message is String) {
         // The classifier failed to load; the isolate has exited.
         ready.completeError(StateError(message));
-      } else if (message is (int, SlotReading?)) {
-        worker._pending.remove(message.$1)?.complete(message.$2);
+      } else if (message is (int, SlotReading?, int)) {
+        worker._pending.remove(message.$1)?.complete((message.$2, message.$3));
       } else if (message is (int, String)) {
         worker._pending.remove(message.$1)?.completeError(StateError(message.$2));
       }
@@ -52,10 +53,11 @@ class EmbossedWorker {
   }
 
   /// Crops [guide] (upright coordinates) out of [frame] and reads the row,
-  /// re-using [hint] geometry when given.
-  Future<SlotReading?> read(LumaFrame frame, math.Rectangle<double> guide, SlotReading? hint) {
+  /// re-using [hint] geometry when given. Also returns the card edges found
+  /// along the guide ([CardEdgeDetector] bit mask).
+  Future<(SlotReading?, int)> read(LumaFrame frame, math.Rectangle<double> guide, SlotReading? hint) {
     final id = _nextId++;
-    final completer = _pending[id] = Completer<SlotReading?>();
+    final completer = _pending[id] = Completer<(SlotReading?, int)>();
     _requests.send((
       id,
       TransferableTypedData.fromList([frame.bytes]),
@@ -73,7 +75,7 @@ class EmbossedWorker {
     _isolate.kill(priority: Isolate.immediate);
     _responses.close();
     for (final c in _pending.values) {
-      c.complete(null);
+      c.complete((null, 0));
     }
     _pending.clear();
   }
@@ -110,16 +112,14 @@ class EmbossedWorker {
           rotation: rotation,
         );
         final card = frame.normalizeCard(guide);
-        replies.send((
-          id,
-          hint == null
-              ? reader.readSlots(
-                  card,
-                  searchTop: CardGeometry.guidedRowSearchTop,
-                  searchBottom: CardGeometry.guidedRowSearchBottom,
-                )
-              : reader.readKnownRow(card, hint),
-        ));
+        final reading = hint == null
+            ? reader.readSlots(
+                card,
+                searchTop: CardGeometry.guidedRowSearchTop,
+                searchBottom: CardGeometry.guidedRowSearchBottom,
+              )
+            : reader.readKnownRow(card, hint);
+        replies.send((id, reading, CardEdgeDetector.detect(frame, guide)));
       } catch (e) {
         replies.send((id, '$e'));
       }

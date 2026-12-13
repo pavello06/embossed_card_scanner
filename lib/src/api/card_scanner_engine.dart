@@ -134,7 +134,8 @@ class CardScanSession {
     try {
       final worker = await _worker;
       final g = guide ?? cardGuideRect(frame.uprightWidth.toDouble(), frame.uprightHeight.toDouble());
-      final reading = await worker.read(frame.luma, g, _tracker.geometryHint);
+      final (reading, edgeMask) = await worker.read(frame.luma, g, _tracker.geometryHint);
+      final edges = CardEdges.fromMask(edgeMask);
       if (_closed) return ScanUpdate.dropped;
       final detected = reading != null && reading.rowScore >= EmbossedReader.minRowScore;
       final number = _tracker.add(reading);
@@ -142,9 +143,9 @@ class CardScanSession {
         final result = CardScanResult.fromEmbossed(_tracker.latest!);
         _tracker.reset();
         _results.add(result);
-        return ScanUpdate(result: result, partial: number, cardDetected: true);
+        return ScanUpdate(result: result, partial: number, cardDetected: true, edges: edges);
       }
-      return ScanUpdate(partial: _tracker.latest?.digits, cardDetected: detected);
+      return ScanUpdate(partial: _tracker.latest?.digits, cardDetected: detected, edges: edges);
     } finally {
       _busy = false;
     }

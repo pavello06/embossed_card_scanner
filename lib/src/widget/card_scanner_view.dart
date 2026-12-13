@@ -89,6 +89,8 @@ class CardScannerView extends StatefulWidget {
     this.frameColor = Colors.white,
     this.frameRadius = 12,
     this.frameStrokeWidth = 2,
+    this.showEdgeHighlight = true,
+    this.highlightColor = CardOverlay.defaultHighlightColor,
   });
 
   /// Called once per confirmed number.
@@ -137,6 +139,12 @@ class CardScannerView extends StatefulWidget {
   /// Width of the cutout outline; 0 hides it.
   final double frameStrokeWidth;
 
+  /// Lights up each side of the frame along which a card edge is seen.
+  final bool showEdgeHighlight;
+
+  /// Color of the lit sides.
+  final Color highlightColor;
+
   @override
   State<CardScannerView> createState() => _CardScannerViewState();
 }
@@ -149,6 +157,14 @@ class _CardScannerViewState extends State<CardScannerView> with WidgetsBindingOb
   Future<void>? _starting;
   Object? _error;
   bool _disposed = false;
+
+  /// Sides currently lit, and consecutive frames each side was not seen.
+  int _edgeMask = 0;
+  final _edgeMisses = List.filled(4, 0);
+
+  /// Frames a side may be missed before it goes dark, so one blurred frame
+  /// doesn't make it flicker.
+  static const _edgeHold = 2;
 
   CardScannerController get _controller => widget.controller ?? (_ownController ??= CardScannerController());
 
@@ -186,6 +202,7 @@ class _CardScannerViewState extends State<CardScannerView> with WidgetsBindingOb
   }
 
   void _onControllerChanged() {
+    if (_controller.isPaused) _clearEdges();
     if (mounted) setState(() {});
   }
 
@@ -229,6 +246,7 @@ class _CardScannerViewState extends State<CardScannerView> with WidgetsBindingOb
     if (camera == null) return;
     final torchOn = _controller.torchOn;
     _camera = null;
+    _clearEdges();
     if (!_disposed) setState(() {});
     try {
       if (camera.value.isStreamingImages) await camera.stopImageStream();
@@ -255,11 +273,28 @@ class _CardScannerViewState extends State<CardScannerView> with WidgetsBindingOb
 
   void _onUpdate(ScanUpdate update) {
     if (_disposed || update.skipped || _controller.isPaused) return;
+    if (widget.showEdgeHighlight) _trackEdges(update.edges);
     final result = update.result;
     if (result != null) {
       _controller._set(paused: true);
       widget.onResult(result);
     }
+  }
+
+  void _trackEdges(CardEdges seen) {
+    final sides = seen.sides;
+    var mask = 0;
+    for (var i = 0; i < 4; i++) {
+      _edgeMisses[i] = sides[i] ? 0 : _edgeMisses[i] + 1;
+      final wasLit = _edgeMask & (1 << i) != 0;
+      if (sides[i] || (wasLit && _edgeMisses[i] < _edgeHold)) mask |= 1 << i;
+    }
+    if (mask != _edgeMask) setState(() => _edgeMask = mask);
+  }
+
+  void _clearEdges() {
+    _edgeMask = 0;
+    _edgeMisses.fillRange(0, 4, 0);
   }
 
   Future<void> _setTorch(bool on) async {
@@ -320,6 +355,15 @@ class _CardScannerViewState extends State<CardScannerView> with WidgetsBindingOb
             frameColor: widget.frameColor,
             frameRadius: widget.frameRadius,
             frameStrokeWidth: widget.frameStrokeWidth,
+            edges: widget.showEdgeHighlight && !controller.isPaused
+                ? CardEdges(
+                    top: _edgeMask & 1 != 0,
+                    right: _edgeMask & 2 != 0,
+                    bottom: _edgeMask & 4 != 0,
+                    left: _edgeMask & 8 != 0,
+                  )
+                : CardEdges.none,
+            highlightColor: widget.highlightColor,
           ),
         ),
       );

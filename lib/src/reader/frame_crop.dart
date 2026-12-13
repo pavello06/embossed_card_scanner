@@ -56,7 +56,7 @@ class LumaFrame {
           final v = guide.top + (oy + (ty + 0.5) * step) * sy - 0.5;
           for (var tx = 0; tx < taps; tx++) {
             final u = guide.left + (ox + (tx + 0.5) * step) * sx - 0.5;
-            sum += _sampleUpright(u, v);
+            sum += sampleUpright(u, v);
           }
         }
         out[oy * outW + ox] = (sum / (taps * taps)).round().clamp(0, 255);
@@ -65,8 +65,8 @@ class LumaFrame {
     return out;
   }
 
-  /// Bilinear sample at upright coordinates (u, v).
-  double _sampleUpright(double u, double v) {
+  /// Bilinear sample at upright coordinates (u, v), clamped to the frame.
+  double sampleUpright(double u, double v) {
     final double x, y;
     switch (rotation) {
       case 90:
