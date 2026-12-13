@@ -1,3 +1,10 @@
+## 1.1.0
+
+- Card edge highlight: each side of the frame lights up (with a glow) while a card edge is seen along it. `CardScannerView.showEdgeHighlight`, `highlightColor`.
+- `ScanUpdate.edges` (`CardEdges`): sides of the guide with a card edge on that frame, detected in the background worker.
+- Switched the TFLite runtime from `tflite_flutter` to `flutter_litert` 4.2 (native libraries bundled). iOS 15.0+ is now required; the Android `kotlin.jvm.target.validation.mode` workaround is no longer needed.
+- `CardOverlay`: `edges`, `highlightColor`, `highlightDuration`; it is now a `StatefulWidget` and `CardOverlayPainter` is no longer `const`.
+
 ## 1.0.1
 
 - Raised minimum SDK versions: Flutter 3.50.1, Dart 3.14.0.

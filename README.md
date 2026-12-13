@@ -28,17 +28,11 @@ Add a camera usage description to `ios/Runner/Info.plist` (required by the widge
 <string>The camera is used to read the card number.</string>
 ```
 
+The minimum iOS version is 15.0 (required by `flutter_litert`), e.g. `platform :ios, '15.0'` in `ios/Podfile`.
+
 ### Android
 
 The camera permission is added by the `camera` plugin. `minSdk` 24 (Flutter's default) is fine.
-
-`tflite_flutter` 0.12 sets different JVM targets for Java and Kotlin, which
-fails the build with *Inconsistent JVM Target Compatibility*. Add this to
-`android/gradle.properties`:
-
-```properties
-kotlin.jvm.target.validation.mode=warning
-```
 
 ## Camera widget
 
@@ -112,10 +106,16 @@ CardScannerView(
   frameColor: Colors.white,
   frameRadius: 12,
   frameStrokeWidth: 2,
+  showEdgeHighlight: true,         // light up each side where a card edge is seen
+  highlightColor: Color(0xFF34C759),
 );
 ```
 
-`CardOverlay` (the darkened cutout) is exported too, if you build your own camera screen.
+Each side of the frame lights up while a card edge is seen along it, so the
+user can see how to align the card.
+
+`CardOverlay` (the darkened cutout) is exported too, if you build your own camera screen;
+pass `edges: update.edges` to get the same highlight.
 
 ## Scanner engine (headless)
 
@@ -169,6 +169,7 @@ final update = await session.addFrame(frame);
 if (update.result != null) print(update.result!.formatted); // confirmed number
 // update.partial: current best guess, for UI feedback
 // update.cardDetected: a digit row was found on this frame
+// update.edges: sides of the guide with a card edge along them (top/right/bottom/left)
 // update.skipped: dropped because the previous frame is still processing
 ```
 
